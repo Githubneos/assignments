@@ -1,0 +1,79 @@
+import java.util.concurrent.*;
+import java.util.*;
+
+public class Main {
+    public static void main(String[] args) throws Exception {
+
+        ExecutorService executor = Executors.newFixedThreadPool(3);
+
+        List<Callable<Integer>> tasks = List.of(
+            () -> { Thread.sleep(3000); return 10; },
+            () -> { Thread.sleep(1000); return 20; },
+            () -> { Thread.sleep(2000); return 30; }
+        );
+
+        long start = System.currentTimeMillis();
+        int fastestResult = executor.invokeAny(tasks);
+        System.out.println("Fastest Result: " + fastestResult);
+        printTime(start);
+
+        start = System.currentTimeMillis();
+        List<Future<Integer>> results = executor.invokeAll(tasks);
+        int sum = 0;
+        for (Future<Integer> f : results) {
+            sum += f.get();
+        }
+        System.out.println("Sum of all results: " + sum);
+        printTime(start);
+
+        start = System.currentTimeMillis();
+        CompletionService<Integer> service = new ExecutorCompletionService<>(executor);
+        for (Callable<Integer> task : tasks) {
+            service.submit(task);
+        }
+        System.out.println("Results in completion order:");
+        for (int i = 0; i < tasks.size(); i++) {
+            Future<Integer> result = service.take();
+            System.out.println(result.get());
+        }
+        printTime(start);
+
+        System.out.println("Real-world simulation:");
+        List<Callable<String>> services = List.of(
+            () -> { Thread.sleep(3000); return "Database query (3s)"; },
+            () -> { Thread.sleep(1000); return "Cache lookup (1s)"; },
+            () -> { Thread.sleep(2000); return "API call (2s)"; }
+        );
+        start = System.currentTimeMillis();
+        CompletionService<String> simulation = new ExecutorCompletionService<>(executor);
+        for (Callable<String> task : services) {
+            simulation.submit(task);
+        }
+        for (int i = 0; i < services.size(); i++) {
+            System.out.println("Finished: " + simulation.take().get());
+        }
+        printTime(start);
+
+        executor.shutdown();
+
+        System.out.println("Thread count comparison:");
+        for (int threads : new int[] {1, 3, 6}) {
+            ExecutorService pool = Executors.newFixedThreadPool(threads);
+            start = System.currentTimeMillis();
+            pool.invokeAll(tasks);
+            System.out.print(threads + " thread(s) - ");
+            printTime(start);
+            pool.shutdown();
+        }
+    }
+
+    static void printTime(long start) {
+        long end = System.currentTimeMillis();
+        System.out.println("Time: " + (end - start) + " ms");
+    }
+}
+
+1) invokeAny returns as soon as one task succeeds, and cancels the rest.
+2) Use invokeAll when you need every result before you can continue.
+3) CompletionService gives you each result as soon as it is ready, so you can start using it right away. The total time stays the same.
+4) No. With 3 tasks, 6 threads are no faster than 3 because the extra threads have nothing to do.
