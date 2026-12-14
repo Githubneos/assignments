@@ -1,0 +1,84 @@
+class Counter {
+    int value = 0;
+
+    synchronized void increment() {
+        value++;
+    }
+}
+
+public class Main {
+
+    public static void main(String[] args) throws Exception {
+        task1(1000);
+        task1(1_000_000);
+        task2();
+        task3();
+        task4();
+    }
+
+    static void task1(int iterations) throws InterruptedException {
+        Counter counter = new Counter();
+        Runnable task = () -> {
+            for (int i = 0; i < iterations; i++) {
+                counter.value++;
+            }
+        };
+        runThreads(task, 2);
+        System.out.println("Task 1 (unsynchronized, 2 threads): Final Counter: "
+                + counter.value + " / " + (2 * iterations));
+    }
+
+    static void task2() throws InterruptedException {
+        Counter counter = new Counter();
+        Runnable task = () -> {
+            for (int i = 0; i < 1000; i++) {
+                counter.increment();
+            }
+        };
+        runThreads(task, 2);
+        System.out.println("Task 2 (synchronized, 2 threads):   Final Counter: " + counter.value + " / 2000");
+    }
+
+    static void task3() throws InterruptedException {
+        Counter counter = new Counter();
+        Runnable task = () -> {
+            for (int i = 0; i < 1000; i++) {
+                counter.increment();
+            }
+        };
+        runThreads(task, 5);
+        System.out.println("Task 3 (synchronized, 5 threads):   Final Counter: " + counter.value + " / 5000");
+    }
+
+    static void task4() throws InterruptedException {
+        System.out.println("Task 4 (sleep, 5 threads):");
+        Runnable task = () -> {
+            for (int i = 1; i <= 5; i++) {
+                System.out.println(Thread.currentThread().getName() + " : " + i);
+                try {
+                    Thread.sleep(500);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return;
+                }
+            }
+        };
+        runThreads(task, 5);
+    }
+
+    static void runThreads(Runnable task, int n) throws InterruptedException {
+        Thread[] threads = new Thread[n];
+        for (int i = 0; i < n; i++) {
+            threads[i] = new Thread(task);
+            threads[i].start();
+        }
+        for (Thread t : threads) {
+            t.join();
+        }
+    }
+}
+
+1) Two threads can update the counter at the same time, so some increments get lost.
+2) A race condition is when the result depends on which thread gets there first while they share data.
+3) synchronized lets only one thread update the counter at a time.
+4) No. More threads add extra work, and they may have to wait for each other.
